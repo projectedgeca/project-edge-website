@@ -110,7 +110,7 @@
     a.setAttribute('href', session ? '#account' : '#login');
   }
   function disabledView(id) {
-    box(id).innerHTML = '<div class="auth">' + head(['Log in', 'Connexion']) + '<div class="card"><p>' + T(CFG[reason] || CFG.noconfig) + '</p><p class="note">' + T(['Questions? Email hockeyprojectedge@gmail.com.', 'Des questions? Écrivez à hockeyprojectedge@gmail.com.']) + '</p></div></div>';
+    box(id).innerHTML = '<div class="auth">' + head(['Log in', 'Connexion']) + '<div class="card"><p>' + T(CFG[reason] || CFG.noconfig) + '</p><p class="note">' + T(['Questions? Email projectedgeca@gmail.com.', 'Des questions? Écrivez à projectedgeca@gmail.com.']) + '</p></div></div>';
   }
   function loading(id, key) { box(id).innerHTML = '<div class="auth">' + head(['Account', 'Mon compte']) + '<p class="msg" role="status">' + (key ? T(M[key]) : T(['Checking your session…', 'Vérification de votre session…'])) + '</p></div>'; }
 
@@ -156,7 +156,7 @@
     box('account').innerHTML = '<div class="auth">' + head(['Your account', 'Votre compte']) + takeFlash() +
       '<div class="card"><dl class="dl2"><dt>' + T(['Email', 'Courriel']) + '</dt><dd id="ae"></dd><dt>' + T(['Account created', 'Compte créé']) + '</dt><dd id="ac"></dd><dt>' + T(['Last sign-in', 'Dernière connexion']) + '</dt><dd id="al"></dd><dt>' + T(['Status', 'Statut']) + '</dt><dd>' + T(['Invited early-access account. The Project Edge application has not launched and no subscription is active.', 'Compte d’accès anticipé sur invitation. L’application Project Edge n’est pas lancée et aucun abonnement n’est actif.']) + '</dd></dl>' +
       '<p class="msg fm" hidden role="status"></p><button class="btn p" type="button" id="lo">' + T(['Log out', 'Se déconnecter']) + '</button> <button class="btn" type="button" id="rp">' + T(['Email me a password reset link', 'M’envoyer un lien de réinitialisation']) + '</button></div>' +
-      '<p class="note">' + T(['To request access, correction or deletion of your information, email hockeyprojectedge@gmail.com. See the ', 'Pour demander l’accès, la correction ou la suppression de vos renseignements, écrivez à hockeyprojectedge@gmail.com. Voir la ']) + '<a class="ph" href="#privacy">' + T(['Privacy Policy', 'Politique de confidentialité']) + '</a>.</p></div>';
+      '<p class="note">' + T(['To request access, correction or deletion of your information, email projectedgeca@gmail.com. See the ', 'Pour demander l’accès, la correction ou la suppression de vos renseignements, écrivez à projectedgeca@gmail.com. Voir la ']) + '<a class="ph" href="#privacy">' + T(['Privacy Policy', 'Politique de confidentialité']) + '</a>.</p></div>';
     Q('#ae').textContent = u.email || '—'; Q('#ac').textContent = fmt(u.created_at); Q('#al').textContent = fmt(u.last_sign_in_at);
     Q('#lo').onclick = doLogout; Q('#rp').onclick = doAcctReset;
   }
