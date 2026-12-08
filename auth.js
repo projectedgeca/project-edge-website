@@ -7,7 +7,7 @@
   var C = window.PE_CONFIG || {}, sb = null, session = null, ready = false, reason = '';
   var pending = null, flash = '', flashPage = '', mode = 'login', fails = [], lockUntil = 0;
   var TYPES = ['invite', 'recovery', 'email', 'signup', 'magiclink', 'email_change'];
-  var MIN_PW = 10;
+  var MIN_PW = 12;
 
   function T(a) { return t(a); }
   function Q(s) { return document.querySelector(s); }
@@ -102,7 +102,19 @@
   function takeFlash() { return flash ? note(flash === 'loggedout' || flash === 'pwset' ? 'good' : 'err', flash) : ''; }
   function setMsg(form, kind, key) { var m = form.querySelector('.fm'); m.className = 'msg fm ' + kind; m.textContent = T(M[key]); m.hidden = false; }
   function busy(form, on) { var b = form.querySelector('button[type=submit]'); b.disabled = on; form.setAttribute('aria-busy', on ? 'true' : 'false'); }
-  function field(id, label, type, ac) { return '<label for="' + id + '">' + label + '</label><input id="' + id + '" name="' + id + '" type="' + type + '" autocomplete="' + ac + '" required' + (type === 'password' ? ' minlength="' + MIN_PW + '"' : '') + ' maxlength="256">'; }
+  var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.7V4.5M7.3 7.6 6.2 5.6M16.7 7.6l1.1-2" stroke-width="1.4" opacity=".75"/><path d="M2.5 13.2C4.8 9.6 8 7.8 12 7.8s7.2 1.8 9.5 5.4c-2.3 3.6-5.5 5.4-9.5 5.4s-7.2-1.8-9.5-5.4z"/><circle cx="12" cy="13.2" r="2.7"/></svg>', EYEOFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.7V4.5M7.3 7.6 6.2 5.6M16.7 7.6l1.1-2" stroke-width="1.4" opacity=".75"/><path d="M2.5 13.2C4.8 9.6 8 7.8 12 7.8s7.2 1.8 9.5 5.4c-2.3 3.6-5.5 5.4-9.5 5.4s-7.2-1.8-9.5-5.4z"/><circle cx="12" cy="13.2" r="2.7"/><path d="M4.5 4.5l15 15" stroke="var(--ib)" stroke-width="4.6"/><path d="M4.5 4.5l15 15"/></svg>';
+  function eyeBtn(id) { return '<button type="button" class="eye" data-eye="' + id + '" aria-controls="' + id + '" aria-label="' + T(['Show password', 'Afficher le mot de passe']) + '">' + EYE + '</button>'; }
+  function field(id, label, type, ac) {
+    var inp = '<input id="' + id + '" name="' + id + '" type="' + type + '" autocomplete="' + ac + '" required' + (ac === 'new-password' ? ' minlength="' + MIN_PW + '"' : '') + ' maxlength="256">';
+    return '<label for="' + id + '">' + label + '</label>' + (type === 'password' ? '<div class="pw">' + inp + eyeBtn(id) + '</div>' : inp);
+  }
+  function hidePw(root) { var bs = root.querySelectorAll('button.eye'); for (var i = 0; i < bs.length; i++) { var inp = document.getElementById(bs[i].getAttribute('data-eye')); if (inp && inp.type !== 'password') { inp.type = 'password'; bs[i].innerHTML = EYE; bs[i].setAttribute('aria-label', T(['Show password', 'Afficher le mot de passe'])); } } }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button.eye'); if (!b) return;
+    var inp = document.getElementById(b.getAttribute('data-eye')); if (!inp) return;
+    var show = inp.type === 'password'; inp.type = show ? 'text' : 'password';
+    b.innerHTML = show ? EYEOFF : EYE; b.setAttribute('aria-label', show ? T(['Hide password', 'Masquer le mot de passe']) : T(['Show password', 'Afficher le mot de passe']));
+  });
   function head(en, fr, sub) { return '<div class="eyebrow">' + T(['ACCOUNT', 'COMPTE']) + '</div><h1>' + T(en) + '</h1>' + (sub ? '<p class="sub">' + T(sub) + '</p>' : ''); }
   function setNav() {
     var a = document.getElementById('authlink'); if (!a) return;
@@ -164,7 +176,7 @@
 
   /* ---------- actions (all call the real Supabase Auth API) ---------- */
   async function doLogin(e) {
-    e.preventDefault(); var f = e.target, em = f.le.value.trim(), pw = f.lp.value;
+    e.preventDefault(); var f = e.target, em = f.le.value.trim(), pw = f.lp.value; hidePw(f);
     if (Date.now() < lockUntil) return setMsg(f, 'err', 'locked');
     if (!em || !pw) return setMsg(f, 'err', 'missing');
     busy(f, true);
@@ -192,7 +204,7 @@
     } catch (x) { setMsg(f, 'err', 'network'); } finally { busy(f, false); }
   }
   async function doSetPw(e) {
-    e.preventDefault(); var f = e.target, a = f.p1.value, b = f.p2.value;
+    e.preventDefault(); var f = e.target, a = f.p1.value, b = f.p2.value; hidePw(f);
     if (!a || !b) return setMsg(f, 'err', 'missing'); if (a.length < MIN_PW) return setMsg(f, 'err', 'short'); if (a !== b) return setMsg(f, 'err', 'nomatch');
     busy(f, true);
     try {
