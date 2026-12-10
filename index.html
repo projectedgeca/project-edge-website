@@ -197,6 +197,26 @@ html[lang^="fr"] .mtrack{--mqd:210s}
 .burger svg{display:block;width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
 .pw{position:relative}.pw input{padding-right:52px}.eye{--ib:#0b0b11;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;padding:0;background:none;border:0;border-radius:8px;color:var(--mut);cursor:pointer}.eye:hover{color:var(--cy)}.eye:focus-visible{outline:2px solid var(--cy);outline-offset:1px}.eye svg{width:22px;height:22px;display:block}input[type=password]::-ms-reveal,input[type=password]::-ms-clear{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.reg .sub{margin-bottom:0}.rsteps{list-style:none;display:flex;padding:0;margin:18px 0 6px}.rsteps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--mut);text-align:center;position:relative;min-width:0}.rsteps .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:#0b0b11;font-weight:700;font-size:13px;position:relative;z-index:1}.rsteps li.on{color:var(--tx)}.rsteps li.on .n{border-color:transparent;background:linear-gradient(135deg,var(--pu),#6d5cf0);color:#fff;box-shadow:0 0 16px rgba(139,92,246,.45)}.rsteps li.done .n{border-color:var(--cy);color:var(--cy)}.rsteps li:not(:last-child)::after{content:"";position:absolute;top:15px;left:calc(50% + 19px);right:calc(-50% + 19px);height:1px;background:var(--line)}.rsteps li.done::after{background:var(--cy)}
+.auth h1:focus,.auth h1:focus-visible{outline:none}.reg .card:hover{transform:none}
+.auth select{background:#0b0b11;border:1px solid var(--line);border-radius:10px;padding:12px 10px;color:var(--tx);font:inherit;width:100%;min-height:48px}.auth select:focus{outline:2px solid var(--cy);outline-offset:2px}
+.auth fieldset{border:0;padding:0;margin:0;min-width:0}.auth legend{padding:0;margin-bottom:8px;font-weight:600}.dobg{display:grid;grid-template-columns:1.6fr 1fr 1.2fr;gap:10px}html[lang^="fr"] .dobg{grid-template-columns:1fr 1.6fr 1.2fr}.dobg label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+.why{display:grid;grid-template-columns:24px 1fr;gap:12px;border:1px solid var(--line);border-left:3px solid var(--cy);border-radius:10px;padding:12px 14px;background:rgba(34,211,238,.04)}.why p{font-size:14px;line-height:1.55}.why p+p{margin-top:6px}.why strong{color:var(--tx)}
+svg.ai{width:22px;height:22px;stroke:var(--cy);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}.ul2{margin:6px 0 0;padding-left:18px;color:var(--mut);font-size:14px;display:grid;gap:5px;line-height:1.5}
+.chk{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;font-size:14.5px;line-height:1.5;cursor:pointer;color:var(--tx)}.chk input{width:20px;height:20px;margin:2px 0 0;padding:0;accent-color:var(--pu)}.chk input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.docs{list-style:none;margin:0;padding:0;display:grid;gap:8px}.docs li{display:grid;grid-template-columns:22px auto 1fr;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#0b0b11}.docs a{color:var(--cy);font-weight:600}.docs span{color:var(--mut);font-size:12.5px;text-align:right}
+.row2{display:flex;gap:10px;flex-wrap:wrap}.row2 .btn{flex:0 0 auto}.hint{font-size:13px;color:var(--mut);margin:-6px 0 0}.auth [aria-invalid=true]{border-color:var(--pu);box-shadow:0 0 0 1px var(--pu)}
+.alt{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:16px}.alt p{color:var(--tx)!important;font-weight:600}
+/* Side gutters for every content page: ".sec{padding:… 0}" removed the .wrap side padding, so text touched the
+   screen edges whenever the window was narrower than the content (phones, tablets, small laptops).
+   content-box keeps each container's own max-width (1100px, or narrower legal/FAQ widths) for the CONTENT, so the
+   desktop layout is unchanged; children go back to border-box. */
+.wrap.sec{box-sizing:content-box;padding-left:20px;padding-right:20px}.wrap.sec>*{box-sizing:border-box}
+@media(max-width:480px){.wrap.sec{padding-left:16px;padding-right:16px}}
+/* CAPTCHA container (empty unless Cloudflare needs the visitor to interact) and staging banner */
+.ts:empty{display:none}.ts{min-height:0;max-width:100%;overflow:hidden}
+#pe-env{position:relative;z-index:200;background:#1a1030;color:#e9eaf0;border-bottom:1px solid var(--pu);font-size:12px;letter-spacing:.04em;text-align:center;padding:6px 16px;font-weight:600}
+@media(max-width:480px){.rsteps .l{font-size:10.5px}.rsteps .n{width:26px;height:26px}.rsteps li:not(:last-child)::after{top:13px}.docs li{grid-template-columns:22px 1fr}.docs span{grid-column:2;text-align:left}.row2 .btn{flex:1 1 auto;text-align:center}}
 </style>
 </head>
 <body>
@@ -281,6 +301,7 @@ html[lang^="fr"] .mtrack{--mqd:210s}
 <section class="pg" id="confirm"><div class="wrap sec"></div></section>
 <section class="pg" id="reset"><div class="wrap sec"></div></section>
 <section class="pg" id="account"><div class="wrap sec"></div></section>
+<section class="pg" id="register"><div class="wrap sec"></div></section>
 <!-- CONTACT -->
 <section class="pg" id="contact"><div class="wrap sec"><div class="grid2" style="align-items:start">
 <div><div class="eyebrow">CONTACT</div><h1>Let's <span class="g">talk.</span></h1>
@@ -696,7 +717,7 @@ if(fine&&!rm){document.addEventListener('pointermove',function(e){var b=e.target
 var _q=window.qz;window.qz=function(i){_q(i);var o=document.querySelectorAll('.opt');o.forEach(function(b,k){b.classList.remove('ok','no');if(k===i){void b.offsetWidth;b.classList.add(i===0?'ok':'no')}});if(i===0&&!rm){var c=document.createElement('span');c.className='cf';for(var k=0;k<14;k++){var p=document.createElement('i'),a=k/14*6.283,r=40+Math.random()*50;p.style.cssText='--px:'+Math.cos(a)*r+'px;--py:'+Math.sin(a)*r+'px;background:'+['#fff','#22d3ee','#8b5cf6'][k%3];c.appendChild(p)}o[0].appendChild(c);setTimeout(function(){c.remove()},950)}}
 })();
 var _rf=render;render=function(){_rf();if(window.fx)fx()};render();
-var pages=["home","about","features","academy","how","faq","pricing","terms","privacy","legal","subscription","login","confirm","reset","account","contact"];
+var pages=["home","about","features","academy","how","faq","pricing","terms","privacy","legal","subscription","login","confirm","reset","account","register","contact"];
 function route(){var h=(location.hash||"#home").slice(1);if(pages.indexOf(h)<0)h="home";
 pages.forEach(function(p){$(p).classList.toggle("on",p===h)});
 document.querySelectorAll(".links a:not(.btn)").forEach(function(a){a.classList.toggle("on",a.getAttribute("href")==="#"+h)});
