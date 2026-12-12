@@ -110,7 +110,8 @@
     captchaexp: ['The security check expired. Please try again.', 'La vérification de sécurité a expiré. Veuillez réessayer.'],
     captchaload: ['The security check could not load. Check your connection, allow challenges.cloudflare.com in any content blocker, then reload the page.', 'La vérification de sécurité n’a pas pu se charger. Vérifiez votre connexion, autorisez challenges.cloudflare.com dans votre bloqueur de contenu, puis rechargez la page.'],
     captchasrv: ['The security check service is temporarily unavailable. Please try again in a few minutes.', 'Le service de vérification de sécurité est temporairement indisponible. Veuillez réessayer dans quelques minutes.'],
-    captchawait: ['Please complete the security check below to continue.', 'Veuillez effectuer la vérification de sécurité ci-dessous pour continuer.']
+    captchawait: ['Please complete the security check below to continue.', 'Veuillez effectuer la vérification de sécurité ci-dessous pour continuer.'],
+    captchabusy: ['Running a quick security check…', 'Vérification de sécurité en cours…']
   };
   var CFG = {
     noconfig: ['Sign-in is not configured on this site yet. Please check back soon.', 'La connexion n’est pas encore configurée sur ce site. Revenez bientôt.'],
@@ -153,14 +154,18 @@
   function box(id) { return Q('#' + id + ' .wrap'); }
   function note(kind, key) { return '<p class="msg ' + kind + '" role="status">' + T(M[key]) + '</p>'; }
   function setFlash(k, page) { flash = k; flashPage = page; }
-  function takeFlash() { return flash ? note(flash === 'loggedout' || flash === 'pwset' || flash === 'confirmed' || flash === 'cmpdone' ? 'good' : 'err', flash) : ''; }
+  /* r4: a page-level message ("flash") belongs to the screen it was raised for. It is marked .fl so it can be
+     removed as soon as the visitor switches form (Log in / Forgot password / Resend) or submits a form. */
+  function takeFlash() { return flash ? note((flash === 'loggedout' || flash === 'pwset' || flash === 'confirmed' || flash === 'cmpdone' ? 'good' : 'err') + ' fl', flash) : ''; }
+  function clearFlash() { flash = ''; flashPage = ''; var x = document.querySelectorAll('.pg p.msg.fl'); for (var i = 0; i < x.length; i++) x[i].remove(); }
   function setMsg(form, kind, key) { var m = form.querySelector('.fm'); m.className = 'msg fm ' + kind; m.textContent = T(M[key]); m.hidden = false; }
   function busy(form, on) { var b = form.querySelector('button[type=submit]'); b.disabled = on; form.setAttribute('aria-busy', on ? 'true' : 'false'); }
   var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.7V4.5M7.3 7.6 6.2 5.6M16.7 7.6l1.1-2" stroke-width="1.4" opacity=".75"/><path d="M2.5 13.2C4.8 9.6 8 7.8 12 7.8s7.2 1.8 9.5 5.4c-2.3 3.6-5.5 5.4-9.5 5.4s-7.2-1.8-9.5-5.4z"/><circle cx="12" cy="13.2" r="2.7"/></svg>', EYEOFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.7V4.5M7.3 7.6 6.2 5.6M16.7 7.6l1.1-2" stroke-width="1.4" opacity=".75"/><path d="M2.5 13.2C4.8 9.6 8 7.8 12 7.8s7.2 1.8 9.5 5.4c-2.3 3.6-5.5 5.4-9.5 5.4s-7.2-1.8-9.5-5.4z"/><circle cx="12" cy="13.2" r="2.7"/><path d="M4.5 4.5l15 15" stroke="var(--ib)" stroke-width="4.6"/><path d="M4.5 4.5l15 15"/></svg>';
   function eyeBtn(id) { return '<button type="button" class="eye" data-eye="' + id + '" aria-controls="' + id + '" aria-label="' + T(['Show password', 'Afficher le mot de passe']) + '">' + EYE + '</button>'; }
-  function field(id, label, type, ac) {
+  /* r4: noEye = true for "Confirm password" fields (no show/hide button); primary password fields keep it. */
+  function field(id, label, type, ac, noEye) {
     var inp = '<input id="' + id + '" name="' + id + '" type="' + type + '" autocomplete="' + ac + '" required' + (ac === 'new-password' ? ' minlength="' + MIN_PW + '"' : '') + ' maxlength="256">';
-    return '<label for="' + id + '">' + label + '</label>' + (type === 'password' ? '<div class="pw">' + inp + eyeBtn(id) + '</div>' : inp);
+    return '<label for="' + id + '">' + label + '</label>' + (type === 'password' && !noEye ? '<div class="pw">' + inp + eyeBtn(id) + '</div>' : inp);
   }
   function hidePw(root) { var bs = root.querySelectorAll('button.eye'); for (var i = 0; i < bs.length; i++) { var inp = document.getElementById(bs[i].getAttribute('data-eye')); if (inp && inp.type !== 'password') { inp.type = 'password'; bs[i].innerHTML = EYE; bs[i].setAttribute('aria-label', T(['Show password', 'Afficher le mot de passe'])); } } }
   document.addEventListener('click', function (e) {
@@ -188,10 +193,17 @@
   function loading(id, key) { box(id).innerHTML = '<div class="auth">' + head(['Account', 'Mon compte']) + '<p class="msg" role="status">' + (key ? T(M[key]) : T(['Checking your session…', 'Vérification de votre session…'])) + '</p></div>'; }
 
   /* ---------- Cloudflare Turnstile (CAPTCHA) ----------
-     Loaded only when TURNSTILE_SITE_KEY is set, and only when a protected form is submitted.
-     Execution mode "execute": a fresh, single-use token is requested right before each server call,
-     then the widget is reset. The widget stays invisible unless Cloudflare needs the visitor to interact. */
-  var tsLoad = null, tsW = [];
+     Loaded only when TURNSTILE_SITE_KEY is set. r4 performance changes (server-side validation unchanged):
+     * No Cloudflare contact on a mere page view. The script loads and the challenge starts in the background
+       as soon as the visitor starts using a protected form (focus or tap), or when registration step 4 opens,
+       so the single-use token is usually ready by the time the button is pressed.
+     * A ready token is used at most once and only while younger than 270 s (Cloudflare's limit is 300 s);
+       otherwise a fresh challenge runs at submit, exactly as before.
+     * Registration needs two tokens (Edge Function + Supabase sign-up): two widgets solve them in parallel
+       instead of one after the other.
+     * "Complete the security check below" is shown only when Cloudflare really asks for an interaction.
+     Execution mode "execute"; invisible unless Cloudflare needs the visitor to interact. */
+  var tsLoad = null, tsW = [], TS_FRESH = 270000;
   function tsBox(id) { return TS_KEY ? '<div class="ts" id="' + id + '" aria-live="polite"></div>' : ''; }
   function tsReady() {
     if (window.turnstile && typeof window.turnstile.render === 'function') return Promise.resolve(window.turnstile);
@@ -207,33 +219,68 @@
     });
     return tsLoad;
   }
-  function tsGc() { if (!window.turnstile) return; tsW = tsW.filter(function (w) { if (w.box.isConnected) return true; try { window.turnstile.remove(w.id); } catch (e) { } return false; }); }
-  /* Resolves with a token, or rejects with 'load' | 'failed' | 'expired' | 'timeout'. Never returns a used token. */
-  async function captcha(form, action) {
-    if (!TS_KEY) return '';
-    var ts = await tsReady(), box = form.querySelector('.ts'); if (!box) throw 'failed';
-    var w = null; for (var i = 0; i < tsW.length; i++) if (tsW[i].box === box) w = tsW[i];
-    if (!w) {
-      w = { box: box, id: null, pend: null };
-      var settle = function (ok, v) { var p = w.pend; w.pend = null; if (p) { clearTimeout(p.t); clearTimeout(p.n); ok ? p.res(v) : p.rej(v); } };
-      w.id = ts.render(box, {
-        sitekey: TS_KEY, action: action, language: L === 'fr' ? 'fr' : 'en', theme: 'dark', size: 'flexible',
-        appearance: 'interaction-only', execution: 'execute', 'refresh-expired': 'manual', 'response-field': false,
-        callback: function (tok) { settle(true, tok); },
-        'error-callback': function () { settle(false, 'failed'); return true; },
-        'expired-callback': function () { settle(false, 'expired'); },
-        'timeout-callback': function () { settle(false, 'expired'); }
-      });
-      tsW.push(w);
-    }
-    return new Promise(function (res, rej) {
-      w.pend = { res: res, rej: rej,
-        n: setTimeout(function () { var m = form.querySelector('.fm'); if (m && w.pend) { m.className = 'msg fm'; m.textContent = T(M.captchawait); m.hidden = false; } }, 2500),
-        t: setTimeout(function () { if (w.pend) { w.pend = null; try { ts.reset(w.id); } catch (e) { } rej('timeout'); } }, 120000) };
-      try { ts.execute(box); } catch (e) { w.pend = null; rej('failed'); }
+  function tsGc() { if (!window.turnstile) return; tsW = tsW.filter(function (w) { if (w.box.isConnected) return true; try { window.turnstile.remove(w.id); } catch (e) { } w.waits = []; return false; }); }
+  function tsMsg(form, key) { var m = form && form.querySelector('.fm'); if (m) { m.className = 'msg fm'; m.textContent = T(M[key]); m.hidden = false; } }
+  function tsFresh(w) { return !!w.tok && Date.now() - w.at < TS_FRESH; }
+  /* One widget per .ts box. Its token is cached until used (single use) or stale. */
+  function tsWidget(ts, box, action) {
+    for (var i = 0; i < tsW.length; i++) if (tsW[i].box === box) return tsW[i];
+    var w = { box: box, form: box.closest('form') || box.parentNode, id: null, tok: '', at: 0, busy: false, dirty: false, inter: false, waits: [] };
+    var done = function (ok, v) { w.busy = false; w.inter = false; var ws = w.waits; w.waits = []; for (var k = 0; k < ws.length; k++) ws[k](ok, v); };
+    w.id = ts.render(box, {
+      sitekey: TS_KEY, action: action, language: L === 'fr' ? 'fr' : 'en', theme: 'dark', size: 'flexible',
+      appearance: 'interaction-only', execution: 'execute', 'refresh-expired': 'manual', 'response-field': false,
+      callback: function (tok) { w.tok = tok; w.at = Date.now(); w.dirty = true; done(true, tok); },
+      'error-callback': function () { w.tok = ''; w.dirty = true; done(false, 'failed'); return true; },
+      'expired-callback': function () { w.tok = ''; w.dirty = true; done(false, 'expired'); },
+      'timeout-callback': function () { w.tok = ''; w.dirty = true; done(false, 'expired'); },
+      'before-interactive-callback': function () { w.inter = true; tsMsg(w.form, 'captchawait'); },
+      'after-interactive-callback': function () { w.inter = false; }
     });
+    w.run = function () {   /* start a challenge unless one is running; a used or failed widget is reset first */
+      if (w.busy) return; w.busy = true; w.tok = '';
+      try { if (w.dirty) { ts.reset(w.id); w.dirty = false; } ts.execute(box); } catch (e) { done(false, 'failed'); }
+    };
+    tsW.push(w);
+    return w;
   }
-  function tsReset(form) { if (!TS_KEY || !window.turnstile || !form) return; var box = form.querySelector('.ts'); for (var i = 0; i < tsW.length; i++) if (tsW[i].box === box) { try { window.turnstile.reset(tsW[i].id); } catch (e) { } } }
+  /* Background warm-up: never shows an error (errors are reported only if the visitor submits). */
+  function tsWarm(form, action, n) {
+    if (!TS_KEY || !form || !form.isConnected) return;
+    var now = Date.now(); if (now - (form._tsAt || 0) < 4000) return; form._tsAt = now;
+    tsReady().then(function (ts) {
+      if (!form.isConnected) return;
+      var bs = form.querySelectorAll('.ts');
+      for (var i = 0; i < Math.min(n || 1, bs.length); i++) { var w = tsWidget(ts, bs[i], action); if (!tsFresh(w)) w.run(); }
+    }).catch(function () { });
+  }
+  /* Warm up when the visitor focuses or fills (incl. password-manager autofill) one of the form's fields. */
+  function tsArm(form, action, n) {
+    if (!TS_KEY || !form) return;
+    var go = function (e) { if (e.target && e.target.tagName === 'INPUT') tsWarm(form, action, n); };
+    form.addEventListener('focusin', go); form.addEventListener('input', go);
+  }
+  /* Resolves with a token, or rejects with 'load' | 'failed' | 'expired' | 'timeout'. Never returns a used token.
+     slot = which .ts box of the form (registration uses 0 for the Edge Function and 1 for the sign-up). */
+  async function captcha(form, action, slot) {
+    if (!TS_KEY) return '';
+    var ts = await tsReady(), box = form.querySelectorAll('.ts')[slot || 0]; if (!box) throw 'failed';
+    var w = tsWidget(ts, box, action);
+    if (!tsFresh(w)) {
+      await new Promise(function (res, rej) {
+        var n = setTimeout(function () { if (!w.inter) tsMsg(form, 'captchabusy'); }, 2500);
+        var t = setTimeout(function () { w.waits = w.waits.filter(function (x) { return x !== f; }); try { ts.reset(w.id); } catch (e) { } w.busy = false; w.dirty = false; rej('timeout'); }, 120000);
+        var f = function (ok, v) { clearTimeout(n); clearTimeout(t); ok ? res(v) : rej(v); };
+        w.waits.push(f); w.run();   /* joins a warm-up already in progress, or starts a new challenge */
+      });
+      if (!tsFresh(w)) throw 'expired';
+    }
+    var tok = w.tok; w.tok = ''; return tok;   /* single use */
+  }
+  function tsReset(form) {
+    if (!TS_KEY || !window.turnstile || !form) return; var bs = form.querySelectorAll('.ts');
+    for (var j = 0; j < bs.length; j++) for (var i = 0; i < tsW.length; i++) if (tsW[i].box === bs[j] && !tsW[i].busy) { try { window.turnstile.reset(tsW[i].id); } catch (e) { } tsW[i].tok = ''; tsW[i].dirty = false; }
+  }
   function capKey(e) { return e === 'load' ? 'captchaload' : (e === 'expired' || e === 'timeout') ? 'captchaexp' : 'captcha'; }
   function capOpt(tok) { return TS_KEY ? { captchaToken: tok } : {}; }
 
@@ -258,9 +305,11 @@
     }
     box('login').innerHTML = '<div class="auth">' + h + '</div>';
     var lf = Q('#lf'), ff = Q('#ff'), rsf = Q('#rsf');
-    if (lf) { lf.addEventListener('submit', doLogin); Q('#fg').onclick = function () { mode = 'forgot'; paint(); }; if (Q('#rs')) Q('#rs').onclick = function () { mode = 'resend'; paint(); }; }
-    if (ff) { ff.addEventListener('submit', doForgot); Q('#bk').onclick = function () { mode = 'login'; paint(); }; }
-    if (rsf) { rsf.addEventListener('submit', function (e) { e.preventDefault(); var em = rsf.rse.value.trim(); if (!em) return setMsg(rsf, 'err', 'missing'); doResend(rsf, em); }); Q('#bk').onclick = function () { mode = 'login'; paint(); }; }
+    /* r4: switching between Log in / Forgot password / Resend removes the previous screen's page message. */
+    var sw = function (m) { return function () { clearFlash(); mode = m; paint(); }; };
+    if (lf) { lf.addEventListener('submit', doLogin); Q('#fg').onclick = sw('forgot'); if (Q('#rs')) Q('#rs').onclick = sw('resend'); tsArm(lf, 'login'); }
+    if (ff) { ff.addEventListener('submit', doForgot); Q('#bk').onclick = sw('login'); tsArm(ff, 'reset'); }
+    if (rsf) { rsf.addEventListener('submit', function (e) { e.preventDefault(); clearFlash(); var em = rsf.rse.value.trim(); if (!em) return setMsg(rsf, 'err', 'missing'); doResend(rsf, em); }); Q('#bk').onclick = sw('login'); tsArm(rsf, 'resend'); }
   }
   function paintConfirm() {
     if (reason !== 'ok') return disabledView('confirm');
@@ -275,7 +324,7 @@
     if (reason !== 'ok') return disabledView('reset');
     if (!ready) return loading('reset');
     box('reset').innerHTML = '<div class="auth">' + head(['Choose your password', 'Choisissez votre mot de passe'], 0, ['Use at least ' + MIN_PW + ' characters. A long, unique passphrase is best.', 'Utilisez au moins ' + MIN_PW + ' caractères. Une longue phrase de passe unique est idéale.']) +
-      '<form id="pf" class="card" novalidate>' + field('p1', T(['New password', 'Nouveau mot de passe']), 'password', 'new-password') + field('p2', T(['Confirm password', 'Confirmer le mot de passe']), 'password', 'new-password') + '<p class="msg fm" hidden role="status"></p><button class="btn p" type="submit">' + T(['Save password', 'Enregistrer le mot de passe']) + '</button></form></div>';
+      '<form id="pf" class="card" novalidate>' + field('p1', T(['New password', 'Nouveau mot de passe']), 'password', 'new-password') + field('p2', T(['Confirm password', 'Confirmer le mot de passe']), 'password', 'new-password', true) + '<p class="msg fm" hidden role="status"></p><button class="btn p" type="submit">' + T(['Save password', 'Enregistrer le mot de passe']) + '</button></form></div>';
     Q('#pf').addEventListener('submit', doSetPw);
   }
   function paintAccount() {
@@ -462,7 +511,7 @@
       h = stepHead('Your account details', 'Les détails de votre compte') +
         '<form id="rg" class="card" novalidate data-step="' + reg.step + '">' + field('r_em', T(['Email', 'Courriel']), 'email', 'email') +
         field('r_p1', T(['Password', 'Mot de passe']), 'password', 'new-password') + '<p class="hint" id="r_ph">' + T(['At least ' + MIN_PW + ' characters. A long, unique passphrase is best.', 'Au moins ' + MIN_PW + ' caractères. Une longue phrase de passe unique est idéale.']) + '</p>' +
-        field('r_p2', T(['Confirm password', 'Confirmer le mot de passe']), 'password', 'new-password') +
+        field('r_p2', T(['Confirm password', 'Confirmer le mot de passe']), 'password', 'new-password', true) +
         '<p class="note">' + T(['We don’t ask for your name. Your password is sent only to our authentication provider and is never visible to Project Edge.', 'Nous ne demandons pas votre nom. Votre mot de passe est transmis seulement à notre fournisseur d’authentification et n’est jamais visible par Project Edge.']) + '</p>' + navBtns(true) + '</form>';
     } else if (reg.step === 4) {
       var adult = reg.band === '18_plus', vl = T(LEGAL.label);
@@ -474,7 +523,7 @@
         (adult ? '<label class="chk" for="r_mk"><input type="checkbox" id="r_mk" name="r_mk"' + (reg.mkt ? ' checked' : '') + '><span>' + T(['Optional: email me occasional Project Edge news and offers. I can unsubscribe at any time. This is not required to create an account.', 'Facultatif : m’envoyer à l’occasion des nouvelles et des offres de Project Edge par courriel. Je peux me désabonner en tout temps. Ce n’est pas obligatoire pour créer un compte.']) + '</span></label>'
           : '<p class="note">' + T(['Marketing emails are not offered to users under 18.', 'Les courriels promotionnels ne sont pas offerts aux utilisateurs de moins de 18 ans.']) + '</p>') +
         '<p class="note">' + T(['No payment information is requested. Creating an account does not start a subscription or a free trial.', 'Aucun renseignement de paiement n’est demandé. La création d’un compte ne démarre ni abonnement ni essai gratuit.']) + '</p>' +
-        tsBox('ts-reg') + '<p class="msg fm" hidden role="status"></p><div class="row2"><button class="btn p" type="submit">' + T(['Create my account', 'Créer mon compte']) + '</button><button class="btn" type="button" data-rg="back">' + T(['Back', 'Retour']) + '</button></div></form>';
+        tsBox('ts-reg') + tsBox('ts-reg2') + '<p class="msg fm" hidden role="status"></p><div class="row2"><button class="btn p" type="submit">' + T(['Create my account', 'Créer mon compte']) + '</button><button class="btn" type="button" data-rg="back">' + T(['Back', 'Retour']) + '</button></div></form>';
     } else {
       h = stepHead('Check your email', 'Vérifiez vos courriels') +
         '<form id="rg" class="card" novalidate data-step="' + reg.step + '"><div class="why">' + si('mail') + '<div><p>' + T(['If this address can be used for a new Project Edge account, we have sent a confirmation link to:', 'Si cette adresse peut servir à un nouveau compte Project Edge, nous avons envoyé un lien de confirmation à :']) + '</p><p><strong id="r_to"></strong></p></div></div>' +
@@ -490,14 +539,16 @@
       var bk = f.querySelector('[data-rg=back]'); if (bk) bk.onclick = function () { saveReg(); hidePw(f); reg.step = reg.step === 2 ? 1 : reg.step - 1; if (reg.step === 1) reg.band = ''; reg.focus = true; paint(); };
       var de = f.querySelector('[data-rg=email]'); if (de) de.onclick = function () { reg.step = 3; reg.focus = true; paint(); };
     }
+    if (f && REG_OPEN && reg.step === 4) { tsArm(f, 'register', 2); if (cur() === 'register') tsWarm(f, 'register', 2); }
     if (reg.focus && cur() === 'register') { reg.focus = false; var h1 = Q('#register h1'); if (h1) h1.focus(); }
   }
 
-  function paint() { tsGc(); setNav(); paintLogin(); paintConfirm(); paintReset(); paintAccount(); paintRegister(); if (window.fixH) fixH(); }
+  /* r4: also collects widgets of forms that were just replaced (avoids keeping orphaned Turnstile widgets). */
+  function paint() { tsGc(); setNav(); paintLogin(); paintConfirm(); paintReset(); paintAccount(); paintRegister(); tsGc(); if (window.fixH) fixH(); }
 
   /* ---------- actions (all call the real Supabase Auth API) ---------- */
   async function doLogin(e) {
-    e.preventDefault(); var f = e.target, em = f.le.value.trim(), pw = f.lp.value; hidePw(f);
+    e.preventDefault(); clearFlash(); var f = e.target, em = f.le.value.trim(), pw = f.lp.value; hidePw(f);
     if (Date.now() < lockUntil) return setMsg(f, 'err', 'locked');
     if (!em || !pw) return setMsg(f, 'err', 'missing');
     busy(f, true);
@@ -510,7 +561,7 @@
     } catch (x) { setMsg(f, 'err', 'network'); } finally { tsReset(f); busy(f, false); }
   }
   async function doForgot(e) {
-    e.preventDefault(); var f = e.target, em = f.fe.value.trim(); if (!em) return setMsg(f, 'err', 'missing');
+    e.preventDefault(); clearFlash(); var f = e.target, em = f.fe.value.trim(); if (!em) return setMsg(f, 'err', 'missing');
     busy(f, true);
     try {
       var tok; try { tok = await captcha(f, 'reset'); } catch (ce) { setMsg(f, 'err', capKey(ce)); return; }
@@ -584,12 +635,13 @@
       try {
         /* 1. Edge Function verifies a Turnstile token server-side, then issues a single-use eligibility ticket
               (self-declared age group + current legal versions only; it does not prove anyone's age). */
-        var t1; try { t1 = await captcha(f, 'register'); } catch (ce) { setMsg(f, 'err', capKey(ce)); return; }
-        var r1 = await getTicket(t1); tsReset(f);
+        /* r4: both single-use tokens are obtained in parallel by two widgets (usually already solved in the
+              background since step 4 opened). Nothing is sent unless BOTH checks succeeded. */
+        var t1, t2; try { var tt = await Promise.all([captcha(f, 'register', 0), captcha(f, 'register', 1)]); t1 = tt[0]; t2 = tt[1]; } catch (ce) { setMsg(f, 'err', capKey(ce)); return; }
+        var r1 = await getTicket(t1);
         if (!r1.ticket) { setMsg(f, 'err', r1.err); return; }
-        /* 2. Supabase verifies a second, fresh Turnstile token and creates the user; the Before User Created
-              hook checks the ticket server-side. */
-        var t2; try { t2 = await captcha(f, 'register'); } catch (ce) { setMsg(f, 'err', capKey(ce)); return; }
+        /* 2. Supabase verifies the second token and creates the user; the Before User Created hook checks
+              the ticket server-side. */
         var r2 = await sb.auth.signUp({ email: reg.email.trim(), password: reg.p1, options: Object.assign({ emailRedirectTo: location.origin + '/', data: { pe_ticket: r1.ticket } }, capOpt(t2)) });
         r1 = null;
         if (r2.error && !/user_already_exists|email_exists|already registered/i.test((r2.error.code || '') + ' ' + (r2.error.message || ''))) { setMsg(f, 'err', regErr(r2.error)); return; }
@@ -639,7 +691,19 @@
     else if (h === 'confirm' && !pending) go('#login');
     else if (TITLES[h]) document.title = T(TITLES[h]) + ' · Project Edge';
   }
+  /* r4 (issue 2): registration data lives in memory only. Leaving the registration flow (anything other than
+     #register and the Terms / Privacy pages it links to) discards it, including the password and the DOB
+     still in the form, so "Create an account" always starts a genuinely new registration at step 1.
+     The under-14 block of this page load is kept (unchanged age protection). Back/Continue inside the
+     flow and language switches do not change the address, so they keep the current step. */
+  var REG_PAGES = ['register', 'terms', 'privacy'];
+  function discardReg() {
+    /* the form itself first: values typed or selected but not yet submitted must not be read back in */
+    var f = Q('#rg'); if (f) { f.setAttribute('data-step', 'done'); try { f.reset(); } catch (e) { } }
+    var blocked = reg.blocked; reg = newReg(); reg.blocked = blocked;
+  }
   addEventListener('hashchange', function () {
+    if (REG_PAGES.indexOf(cur()) < 0) discardReg();
     /* Safety net: if tokens/errors ever arrive via a hash-only navigation (the head script only runs on page load), remove them and discard them. */
     if (/(^#|&)(access_token|refresh_token|error_code|error)=/.test(location.hash)) { history.replaceState(null, '', location.pathname + '#login'); setFlash('linkerr', 'login'); go('#login'); return; }
     if (cur() !== 'login') mode = 'login'; if (cur() === 'register') reg.focus = true; guard(); paint(); if (flash && cur() !== flashPage) flash = '';
