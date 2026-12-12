@@ -5,5 +5,6 @@ window.PE_CONFIG = {
   ALLOWED_HOSTS: [
     "project-edge-website-git-auth-phase1-staging-project-edge1.vercel.app"
   ],
-  TURNSTILE_SITE_KEY: "0x4AAAAAAGqN0AYugOXAavPN"
+  TURNSTILE_SITE_KEY: "0x4AAAAAAGqN0AYugOXAavPN",
+  REGISTRATION_OPEN: true
 };
