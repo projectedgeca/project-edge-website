@@ -6,5 +6,5 @@ window.PE_CONFIG = {
     "project-edge-website-git-auth-phase1-staging-project-edge1.vercel.app"
   ],
   TURNSTILE_SITE_KEY: "0x4AAAAAAGqN0AYugOXAavPN",
-  REGISTRATION_OPEN: true
+  REGISTRATION_OPEN: false
 };
